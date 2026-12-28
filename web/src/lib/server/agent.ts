@@ -40,6 +40,7 @@ async function* generate(contents: Content[], allowTools: boolean, env: Env, sig
 
 	const reader = res.body.pipeThrough(new TextDecoderStream()).getReader()
 	let buffer = ''
+	let finishReason: string | undefined
 	while (true) {
 		const { value, done } = await reader.read()
 		buffer += done ? '\n' : value
@@ -47,11 +48,17 @@ async function* generate(contents: Content[], allowTools: boolean, env: Env, sig
 		buffer = lines.pop() ?? ''
 		for (const line of lines) {
 			if (!line.startsWith('data:')) continue
-			const parts: Part[] = JSON.parse(line.slice(5)).candidates?.[0]?.content?.parts ?? []
+			const { error, candidates } = JSON.parse(line.slice(5))
+			if (error) throw new Error(`Gemini failed mid-answer: ${JSON.stringify(error).slice(0, 500)}`)
+			finishReason = candidates?.[0]?.finishReason ?? finishReason
+			const parts: Part[] = candidates?.[0]?.content?.parts ?? []
 			yield* parts
 		}
-		if (done) return
+		if (done) break
 	}
+	// Without this check, a cut-off answer looks finished
+	if (finishReason !== 'STOP')
+		throw new Error(`Gemini stopped early: ${finishReason ?? 'no reason given'}`)
 }
 
 /** Streams the answer, running tools until the model stops asking for them. */

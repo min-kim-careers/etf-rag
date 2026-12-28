@@ -97,8 +97,10 @@
 				if (atBottom) goToBottom()
 			}
 		} catch (e: any) {
-			if (messages[messages.length - 1].role === 'assistant') messages.pop()
-			error = e?.message || 'Something went wrong.'
+			if (messages[messages.length - 1].role === 'assistant') {
+				messages.pop()
+				error = 'The answer was cut off. Please try again.'
+			} else error = e?.message || 'Something went wrong.'
 		}
 
 		if (!error) localStorage.setItem(messagesKey, JSON.stringify(messages))
