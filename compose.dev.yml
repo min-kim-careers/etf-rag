@@ -70,7 +70,7 @@ services:
 
       - GEMINI_API_KEY=${GEMINI_API_KEY}
 
-      - BETTER_AUTH_URL=http://192.168.8.103:8081
+      - BETTER_AUTH_URL=http://192.168.8.188:8081
       - BETTER_AUTH_SECRET=${BETTER_AUTH_SECRET}
 
       - TEMP_USER=temp@temp.com
@@ -82,26 +82,13 @@ services:
 
       - LOCAL_LLM_URL=http://192.168.8.170:9090
 
+    ports:
+      - 8081:5173
     volumes:
       - ./web:/app
     networks:
       - web-network
-      - gateway-network
       - backend-network
-
-  etf_dev_gateway-service:
-    container_name: etf_dev_gateway-container
-    image: nginx:latest
-    restart: always
-    ports:
-      - 8081:80
-    environment:
-      - HOST=192.168.8.103
-      - WEB_SERVICE=http://etf_dev_web-service:5173
-    volumes:
-      - ./gateway/default.conf.template:/etc/nginx/templates/default.conf.template:ro
-    networks:
-      - gateway-network
 
 volumes:
   ollama_data:
@@ -110,6 +97,5 @@ volumes:
   pip:
 
 networks:
-  gateway-network:
   web-network:
   backend-network:

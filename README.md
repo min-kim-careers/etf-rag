@@ -38,7 +38,7 @@ User ─▶ SvelteKit ─▶ Agent (Llama via Ollama  OR  Gemini 3.5 Flash-Lite)
 
 ## Stack
 
-SvelteKit · FastAPI · PostgreSQL + pgvector · Redis · Ollama · Gemini · Pandas · Docker Compose · nginx · Cloudflare Tunnel
+SvelteKit · FastAPI · PostgreSQL + pgvector · Redis · Ollama · Gemini · Pandas · Docker Compose
 
 ## Running it
 
