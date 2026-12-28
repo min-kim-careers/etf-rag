@@ -4,7 +4,7 @@ import type { Message } from '$lib/types/message'
 import type { Provider } from '$lib/utils/langchain/config'
 import { getIp } from '$routes/api/chat/[...path]/get-ip'
 import { checkRemainingLimit, getRemainingLimit } from '$routes/api/chat/[...path]/rate-limit'
-import { fail, json, redirect } from '@sveltejs/kit'
+import { json, redirect } from '@sveltejs/kit'
 import { streamChat } from './stream-chat'
 
 export const GET = async ({ request, params, locals }) => {
@@ -30,7 +30,7 @@ export const POST = async ({ request, params, locals }) => {
 				FLAGS.RATE_LIMIT_ENABLED
 			)
 
-			if (!allowed) fail(429, 'Rate limit exceeded')
+			if (!allowed) return json({ error: 'Rate limit exceeded' }, { status: 429 })
 
 			const { messages, provider }: { messages: Message[]; provider: Provider } =
 				await request.json()

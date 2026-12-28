@@ -15,7 +15,7 @@ Comparing ETFs on the ASX means trawling through a monthly spreadsheet of 400+ f
 ## How it works
 
 ```
-User ─▶ SvelteKit ─▶ Agent (Llama via Ollama  OR  Gemini 2.5 Flash Lite)
+User ─▶ SvelteKit ─▶ Agent (Llama via Ollama  OR  Gemini 3.5 Flash-Lite)
                           │  shared tool definitions
           ┌───────────────┼────────────────────┐
   get_product_filters  get_products_by_filter  get_products_by_semantics
