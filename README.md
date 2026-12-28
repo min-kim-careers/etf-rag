@@ -2,7 +2,7 @@
 
 Ask plain-English questions about ASX-listed ETFs and get answers grounded in real fund data, not LLM guesswork.
 
-**[Try the live demo](https://etf-rag.kibondev.workers.dev)**. No sign-up needed.
+**[Try the live demo](https://etf-rag.kibon-dev.workers.dev)**. No sign-up needed.
 
 <table>
   <tr>
