@@ -20,7 +20,7 @@ export async function load() {
 
 export const actions = {
 	default: async ({ request, locals, cookies }) => {
-		if (!FLAGS.SIGNUP_ENABLED) fail(403)
+		if (!FLAGS.SIGNUP_ENABLED) return fail(403)
 
 		const form = await superValidate(request, zod4(schema))
 

@@ -1,4 +1,3 @@
-import { dev } from '$app/environment'
 import { ENV } from '$lib/constants/app-env'
 import { FLAGS } from '$lib/constants/app-flags'
 import { APP_ROUTES } from '$lib/constants/app-routes'
@@ -11,7 +10,7 @@ import { schema } from './schema'
 
 export const load = async ({ cookies, locals, request }) => {
 	const form = await superValidate(
-		{ email: ENV.TEMP_USER, password: dev ? ENV.TEMP_PASSWORD : undefined },
+		{ email: ENV.TEMP_USER, password: ENV.TEMP_PASSWORD },
 		zod4(schema),
 		{
 			errors: false

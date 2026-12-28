@@ -13,6 +13,18 @@ export const auth: ReturnType<typeof betterAuth> = building
 			secret: ENV.BETTER_AUTH_SECRET,
 			database: dbPool,
 			plugins: [sveltekitCookies(getRequestEvent)],
+			// visitors share one guest account, so block changes to it (and sign-up) over HTTP
+			disabledPaths: [
+				'/sign-up/email',
+				'/change-password',
+				'/change-email',
+				'/update-user',
+				'/delete-user',
+				'/delete-user/callback',
+				'/revoke-sessions',
+				'/revoke-other-sessions',
+				'/revoke-session'
+			],
 			emailAndPassword: {
 				enabled: true,
 				autoSignIn: false
