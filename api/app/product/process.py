@@ -13,6 +13,15 @@ from app.product.embedding import get_embedding_texts, get_embeddings
 
 SHEET_NAME = "Spotlight ETP List"
 
+FRACTION_COLUMNS = [
+    "spread",
+    "historical_distribution_yield",
+    "1_month_total_return",
+    "1_year_total_return",
+    "3_year_total_return_ann",
+    "5_year_total_return_ann",
+]
+
 save_folder = (Path(__file__).parent / ".." / "data").resolve()
 save_folder.mkdir(parents=True, exist_ok=True)
 
@@ -94,6 +103,9 @@ def clean_data(file_path: str) -> pd.DataFrame:
     for col in df.columns:
         if df[col].dtype == "object" and col not in str_cols:
             df[col] = pd.to_numeric(df[col], errors="coerce")
+
+    # ASX stores these as fractions, unlike MER, which is already a percentage
+    df[FRACTION_COLUMNS] = (df[FRACTION_COLUMNS] * 100).round(4)
 
     # replace all cells with 'NaN' string with proper NaN
     df = df.astype(object).where(df.notna(), None)

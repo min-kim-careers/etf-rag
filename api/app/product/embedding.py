@@ -44,13 +44,21 @@ def get_embedding_texts(df: DataFrame, str_cols: list[str]) -> list:
     )
 
 
-def get_embeddings(embedding_texts: list) -> list[float]:
-    payload = {
-        "model": env.EMBEDDING_MODEL,
-        "input": embedding_texts,
-    }  # list works here
-    res = requests.post(env.EMBEDDING_URL, json=payload)
-    res.raise_for_status()
+def get_embeddings(embedding_texts: list, batch_size: int = 16) -> list[list[float]]:
+    headers = {}
+    if env.EMBEDDING_API_KEY:
+        headers["Authorization"] = f"Bearer {env.EMBEDDING_API_KEY}"
 
-    # OpenAI-compatible format
-    return [[float(e) for e in d["embedding"]] for d in res.json()["data"]]
+    embeddings = []
+    for i in range(0, len(embedding_texts), batch_size):
+        payload = {
+            "model": env.EMBEDDING_MODEL,
+            "input": embedding_texts[i : i + batch_size],
+        }
+        res = requests.post(env.EMBEDDING_URL, json=payload, headers=headers)
+        res.raise_for_status()
+
+        # OpenAI-compatible format
+        embeddings += [[float(e) for e in d["embedding"]] for d in res.json()["data"]]
+
+    return embeddings

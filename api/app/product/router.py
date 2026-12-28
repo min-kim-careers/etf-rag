@@ -9,7 +9,7 @@ router = APIRouter(prefix="/api/products", tags=["products"])
 
 
 @router.post("/download")
-async def download_asx_report():
+async def download():
     download_asx_report()
 
 
