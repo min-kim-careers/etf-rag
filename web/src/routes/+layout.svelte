@@ -1,7 +1,6 @@
 <script lang="ts">
 	import favicon from '$lib/assets/favicon.svg'
 	import { APP_DATA } from '$lib/constants/app-data'
-	import { Toaster } from '$lib/shadcn/components/ui/sonner'
 	import { ModeWatcher } from 'mode-watcher'
 	import '$src/app.css'
 
@@ -17,5 +16,3 @@
 <ModeWatcher />
 
 {@render children?.()}
-
-<Toaster position="top-center" />
