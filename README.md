@@ -4,6 +4,13 @@ Ask plain-English questions about ASX-listed ETFs and get answers grounded in re
 
 **[Try the live demo](https://etf-rag.kibondev.workers.dev)**. No sign-up needed.
 
+<table>
+  <tr>
+    <td width="75%"><img src="screenshots/desktop.png" alt="Start page in dark mode, with example questions and the month of the ASX data"></td>
+    <td width="25%"><img src="screenshots/phone.png" alt="The same page on a phone"></td>
+  </tr>
+</table>
+
 > "Low-cost global ETFs under 0.2% MER"
 > "Something like VAS but with a higher yield"
 > "Which Asian ETFs have the most FUM?"
