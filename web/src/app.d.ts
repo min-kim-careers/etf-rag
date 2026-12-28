@@ -1,15 +1,19 @@
-import type { Session, User } from 'better-auth'
+import type { Ai, D1Database } from '@cloudflare/workers-types'
 
 declare global {
+	interface Env {
+		DB: D1Database
+		AI: Ai
+		GEMINI_API_KEY: string
+		TURNSTILE_SECRET_KEY: string
+		// Local development only: use Ollama instead of Workers AI
+		OLLAMA_URL?: string
+	}
+
 	namespace App {
-		// interface Error {}
-		interface Locals {
-			session: Session | null
-			user: User | null
+		interface Platform {
+			env: Env
 		}
-		// interface PageData {}
-		// interface PageState {}
-		// interface Platform {}
 	}
 }
 
