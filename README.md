@@ -10,7 +10,7 @@ Ask plain-English questions about ASX-listed ETFs and get answers grounded in re
 
 ## Why
 
-Comparing ETFs on the ASX means trawling through a monthly spreadsheet of 300+ funds. General-purpose chatbots answer these questions confidently, but often with stale or invented numbers. ETF RAG answers only from the latest ASX data.
+Comparing ETFs on the ASX means trawling through a monthly spreadsheet of 400+ funds. General-purpose chatbots answer these questions confidently, but often with stale or invented numbers. ETF RAG answers only from the latest ASX data.
 
 ## How it works
 
