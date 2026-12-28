@@ -23,3 +23,6 @@ vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
 
 better-auth_migrations/**
+# Generated D1 data
+d1/seed.sql
+.dev.vars

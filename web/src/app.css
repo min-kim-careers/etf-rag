@@ -125,10 +125,6 @@ body {
 	overflow-x: hidden;
 }
 
-html {
-	font-size: 14px;
-}
-
 @theme {
 	--animate-wiggle-lr: wiggle-lr 1s ease-in-out infinite;
 	--animate-wiggle: wiggle 1s ease-in-out infinite;
@@ -156,3 +152,5 @@ html {
 
 @custom-variant data-checked (&[data-state="checked"]);
 @custom-variant data-unchecked (&[data-state="unchecked"]);
+@custom-variant data-open (&[data-state="open"]);
+@custom-variant data-closed (&[data-state="closed"]);

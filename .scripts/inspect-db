@@ -1,6 +1,0 @@
-#!/bin/bash
-
-ENV=${1:-dev}
-CONTAINER="etf_${ENV}_db-container"
-
-docker exec -it ${CONTAINER} psql -U dbuser -d dbname

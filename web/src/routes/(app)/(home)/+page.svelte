@@ -1,197 +1,210 @@
 <script lang="ts">
-	import BannerList from '$lib/components/banner-list.svelte'
-	import StatusBar from '$lib/components/status-bar.svelte'
-	import Table from '$lib/components/svelte-markdown/table.svelte'
+	import Header from '$lib/components/header.svelte'
+	import MessageBubble from '$lib/components/message.svelte'
 	import TypingIndicator from '$lib/components/typing-indicator.svelte'
-	import Button from '$lib/shadcn/components/ui/button/button.svelte'
-	import { cn } from '$lib/shadcn/utils'
+	import { APP_DATA } from '$lib/constants/app-data'
+	import { createTurnstile } from '$lib/helpers/turnstile'
+	import * as Alert from '$lib/shadcn/components/ui/alert'
+	import { Button } from '$lib/shadcn/components/ui/button'
+	import { Textarea } from '$lib/shadcn/components/ui/textarea'
 	import type { Message } from '$lib/types/message'
-	import type { Provider } from '$lib/utils/langchain/config'
-	import { API_ROUTES } from '$routes/api/api_routes'
-	import type { Meta } from '$routes/api/chat/[...path]/stream-chat'
-	import SvelteMarkdown from '@humanspeak/svelte-markdown'
-	import { capitalizeFirstLetter } from 'better-auth'
+	import ArrowUp from '@lucide/svelte/icons/arrow-up'
+	import CircleAlert from '@lucide/svelte/icons/circle-alert'
 	import { onMount, tick } from 'svelte'
-	import { toast } from 'svelte-sonner'
 
-	let { data } = $props()
+	const messagesKey = 'messages'
+	// The server ignores anything older
+	const MAX_HISTORY = 10
 
-	const { signedIn, username, rateLimited, remainingLimit } = data
+	const examples = [
+		'Low-cost global ETFs under 0.2% MER',
+		'Something like VAS but with a higher yield',
+		'Which Asian ETFs have the most FUM?',
+		'Compare NDQ and IVV'
+	]
 
-	$effect(() => {
-		if (signedIn === '1') toast(`Welcome ${username}`)
-	})
+	let messages = $state<Message[]>([])
+	let remaining = $state<number>()
+	let reportMonth = $state<string>()
+
+	let responding = $state(false)
+	let thinking = $state(false)
+	let error = $state('')
+
+	let input = $state('')
+	let inputEl = $state<HTMLTextAreaElement | null>(null)
+	let messagePaneEl: HTMLElement
+	let turnstileEl: HTMLDivElement
+	let getToken: () => Promise<string>
 
 	function goToBottom() {
 		messagePaneEl.scrollTop = messagePaneEl.scrollHeight
 	}
 
-	const messagesKey = 'messages'
 	onMount(async () => {
-		const msgs = localStorage.getItem(messagesKey)
-		if (msgs) {
-			messages = JSON.parse(msgs)
-			await tick()
-			goToBottom()
-		}
-
-		meta.remainingLimit = remainingLimit
-	})
-
-	const seedMessages: Message[] = [
-		{
-			role: 'assistant',
-			content:
-				'Hi! I can help you research ASX ETFs. Ask me about specific funds, compare categories, or explore options by region or asset type.'
-		}
-	]
-
-	let messages = $state<Message[]>([...seedMessages])
-	let meta = $state<Meta>({
-		provider: 'cloud',
-		remainingLimit: -1
-	})
-
-	let responding = $state(false)
-	let thinking = $state(false)
-	let error = $state(false)
-	async function handleSubmit(e: SubmitEvent) {
-		e.preventDefault()
+		getToken = createTurnstile(turnstileEl)
 
 		try {
-			if (!input) return
+			const saved: Message[] = JSON.parse(localStorage.getItem(messagesKey) ?? '[]')
+			// Skip histories that only hold the old greeting
+			if (saved.some((m) => m.role === 'user')) messages = saved
+		} catch {
+			localStorage.removeItem(messagesKey)
+		}
+		await tick()
+		goToBottom()
 
-			// step 1: add new message
-			if (error) {
-				messages[messages.length - 1].content = input
-			} else {
-				messages.push({ role: 'user', content: input })
-			}
+		const res = await fetch('/api/chat/limit')
+		if (res.ok) ({ remaining, reportMonth } = await res.json())
+	})
 
-			// step 2: start chat stream
-			responding = true
-			thinking = true
-			await tick()
+	async function send(question: string) {
+		if (!question.trim() || responding) return
 
-			goToBottom()
+		// A failed question is replaced by the next one
+		if (error) messages.pop()
+		error = ''
+		messages.push({ role: 'user', content: question })
+		input = ''
+		responding = true
+		thinking = true
+		await tick()
+		goToBottom()
 
-			const res = await fetch(API_ROUTES.chat.stream, {
+		try {
+			const res = await fetch('/api/chat/stream', {
 				method: 'POST',
 				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ messages, provider: meta.provider })
+				body: JSON.stringify({ messages: messages.slice(-MAX_HISTORY), token: await getToken() })
 			})
+			if (!res.ok || !res.body) {
+				const body = await res.json().catch(() => null)
+				throw new Error(body?.error)
+			}
+			remaining = Number(res.headers.get('X-Remaining'))
 
-			if (!res.ok || !res.body) throw new Error('Stream fetch failed')
-
-			// step 3: reset input
-			input = ''
-
-			// step 4: add response message
 			messages.push({ role: 'assistant', content: '' })
+			thinking = false
 
-			// step 5: process stream
 			const reader = res.body.pipeThrough(new TextDecoderStream()).getReader()
 			while (true) {
-				const { value: chunk, done } = await reader.read()
+				const { value, done } = await reader.read()
 				if (done) break
-
-				if (chunk.startsWith('__META__:')) {
-					meta = { ...meta, ...JSON.parse(chunk.slice(9)) }
-					if (meta.error) throw new Error()
-					continue
-				}
-
-				if (thinking) thinking = false
-
-				messages[messages.length - 1].content += chunk
+				const atBottom =
+					messagePaneEl.scrollHeight - messagePaneEl.scrollTop - messagePaneEl.clientHeight < 80
+				messages[messages.length - 1].content += value
+				await tick()
+				if (atBottom) goToBottom()
 			}
-
-			localStorage.setItem(messagesKey, JSON.stringify(messages))
-
-			error = false
 		} catch (e: any) {
-			if (meta.error === 'server_offline' && meta.provider) {
-				toast(`${capitalizeFirstLetter(meta.provider)} server is currently unavailable`)
-				meta.error = undefined
-			} else {
-				toast('Something went wrong.')
-			}
-			if (!messages[messages.length - 1].content.trim()) messages.pop()
-			error = true
+			if (messages[messages.length - 1].role === 'assistant') messages.pop()
+			error = e?.message || 'Something went wrong.'
 		}
 
-		input = ''
+		if (!error) localStorage.setItem(messagesKey, JSON.stringify(messages))
 		thinking = false
 		responding = false
 		await tick()
-
-		inputEl.focus()
+		if (error) goToBottom()
+		inputEl?.focus()
 	}
 
-	let input = $state('')
-	let inputEl: HTMLInputElement
-
-	let messagePaneEl: HTMLDivElement
+	function clear() {
+		messages = []
+		error = ''
+		localStorage.removeItem(messagesKey)
+	}
 </script>
 
-<StatusBar
-	handleClear={() => {
-		messages = [...seedMessages]
-		localStorage.setItem(messagesKey, JSON.stringify(messages))
-	}}
-	setProvider={(p: Provider) => (meta.provider = p)}
-/>
+<div class="flex h-dvh flex-col">
+	<Header {reportMonth} canClear={messages.length > 0 && !responding} onclear={clear} />
 
-<div class="flex h-full min-h-0 flex-1 flex-col justify-between gap-2 p-2">
-	<div
-		bind:this={messagePaneEl}
-		class="relative flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto rounded"
-	>
-		<BannerList {meta} {rateLimited} />
-
-		{#each messages as m, i}
-			{#if m.content}
-				<div class={cn('flex w-full', m.role === 'user' ? 'justify-end' : 'justify-start')}>
-					<div class="flex flex-col">
-						<div class={cn('px-2 text-sm', m.role === 'user' && 'text-end')}>
-							{m.role === 'user' ? username : capitalizeFirstLetter(m.role)}
-						</div>
-
-						<div
-							class={cn(
-								'rounded border p-2 leading-relaxed  [&_hr]:my-3 [&_li]:mb-1 [&_p]:mb-2',
-								m.role === 'user' ? 'bg-muted' : 'overflow-x-auto bg-background'
-							)}
-						>
-							<SvelteMarkdown
-								source={m.content}
-								renderers={{
-									table: Table
-								}}
-							/>
-						</div>
-						{#if error && m.role == 'user' && i === messages.length - 1}
-							<span class="text-sm text-red-600">error streaming</span>
-						{/if}
+	<main bind:this={messagePaneEl} class="min-h-0 flex-1 overflow-y-auto">
+		<div class="mx-auto flex min-h-full max-w-4xl flex-col gap-6 px-4 py-6">
+			{#if !messages.length}
+				<div class="m-auto flex w-full max-w-2xl flex-col items-center gap-8 text-center">
+					<div class="space-y-2">
+						<h2 class="text-2xl font-semibold tracking-tight sm:text-3xl">Research ASX ETFs</h2>
+						<p class="text-muted-foreground">{APP_DATA.description}</p>
+					</div>
+					<div class="grid w-full gap-2 sm:grid-cols-2">
+						{#each examples as example}
+							<Button
+								variant="outline"
+								class="h-auto justify-start px-4 py-3 text-left whitespace-normal"
+								onclick={() => send(example)}>{example}</Button
+							>
+						{/each}
 					</div>
 				</div>
 			{/if}
-		{/each}
 
-		{#if thinking}
-			<div class="px-4 py-2"><TypingIndicator /></div>
-		{/if}
-	</div>
+			{#each messages as message}
+				{#if message.content}
+					<MessageBubble {message} />
+				{/if}
+			{/each}
 
-	<form class="flex h-10 w-full gap-2" onsubmit={handleSubmit}>
-		<input
-			bind:value={input}
-			bind:this={inputEl}
-			type="text"
-			class="w-full rounded border p-2 disabled:bg-muted"
-			disabled={responding}
-			placeholder={thinking ? 'Thinking' : responding ? 'Responding' : 'Ask something'}
-		/>
-		<Button disabled={responding || !input} type="submit" class="h-full px-6">Send</Button>
-	</form>
+			{#if thinking}
+				<TypingIndicator />
+			{/if}
+
+			{#if error}
+				<Alert.Root variant="destructive">
+					<CircleAlert />
+					<Alert.Title>No answer</Alert.Title>
+					<Alert.Description>
+						<p>{error}</p>
+						<Button
+							variant="outline"
+							size="sm"
+							class="mt-2"
+							onclick={() => send(messages[messages.length - 1].content)}>Try again</Button
+						>
+					</Alert.Description>
+				</Alert.Root>
+			{/if}
+		</div>
+	</main>
+
+	<footer class="mx-auto w-full max-w-4xl shrink-0 space-y-2 px-4 pb-3">
+		<div bind:this={turnstileEl} class="flex justify-center"></div>
+
+		<form
+			class="relative"
+			onsubmit={(e) => {
+				e.preventDefault()
+				send(input)
+			}}
+		>
+			<Textarea
+				bind:value={input}
+				bind:ref={inputEl}
+				rows={1}
+				maxlength={1000}
+				disabled={responding}
+				aria-label="Your question"
+				placeholder={responding ? 'Answering…' : 'Ask about ASX ETFs'}
+				class="max-h-40 min-h-12 resize-none rounded-xl py-3 pr-14 pl-4"
+				onkeydown={(e) => {
+					if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+						e.preventDefault()
+						send(input)
+					}
+				}}
+			/>
+			<Button
+				type="submit"
+				size="icon"
+				class="absolute right-2 bottom-2"
+				disabled={responding || !input.trim()}
+				aria-label="Send"><ArrowUp /></Button
+			>
+		</form>
+
+		<p class="text-center text-xs text-muted-foreground">
+			General information, not financial advice.{#if remaining !== undefined}
+				{' '}{remaining} {remaining === 1 ? 'message' : 'messages'} left today.{/if}
+		</p>
+	</footer>
 </div>

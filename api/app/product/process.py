@@ -1,22 +1,20 @@
-from pathlib import Path
 import re
 
 import pandas as pd
-from sqlalchemy import insert, text
-from app.core.logger import logger
-from app.db.session import engine
-from app.models.product import ProductDB
 from app.product.classification import classify_region
-from app.product.download import save_path as latest_data_path
 from app.product.embedding import get_embedding_texts, get_embeddings
 
 
 SHEET_NAME = "Spotlight ETP List"
 
-save_folder = (Path(__file__).parent / ".." / "data").resolve()
-save_folder.mkdir(parents=True, exist_ok=True)
-
-embedding_save_path = save_folder / "initial_embeddings.json"
+FRACTION_COLUMNS = [
+    "spread",
+    "historical_distribution_yield",
+    "1_month_total_return",
+    "1_year_total_return",
+    "3_year_total_return_ann",
+    "5_year_total_return_ann",
+]
 
 
 def _to_psql_syntax(s):
@@ -95,6 +93,9 @@ def clean_data(file_path: str) -> pd.DataFrame:
         if df[col].dtype == "object" and col not in str_cols:
             df[col] = pd.to_numeric(df[col], errors="coerce")
 
+    # ASX stores these as fractions, unlike MER, which is already a percentage
+    df[FRACTION_COLUMNS] = (df[FRACTION_COLUMNS] * 100).round(4)
+
     # replace all cells with 'NaN' string with proper NaN
     df = df.astype(object).where(df.notna(), None)
 
@@ -107,60 +108,3 @@ def clean_data(file_path: str) -> pd.DataFrame:
     df["embedding"] = get_embeddings(get_embedding_texts(df, df.columns.to_list()))
 
     return df
-
-
-async def insert_df(df: pd.DataFrame):
-    async def update_products(conn):
-        await conn.execute(text("TRUNCATE TABLE products"))
-        records = df.to_dict(orient="records")
-        await conn.execute(insert(ProductDB), records)
-
-    def build_categories_df():
-        categories_df = (
-            df[["category"]].drop_duplicates().rename(columns={"category": "name"})
-        )
-        categories_df = categories_df.reset_index(drop=True)
-        categories_df = categories_df.reset_index(names="id")
-        return categories_df
-
-    async def insert_categories(conn, categories_df: pd.DataFrame):
-        await conn.run_sync(
-            lambda sync_conn: categories_df.to_sql(
-                name="product_categories",
-                con=sync_conn,
-                if_exists="replace",
-                index=False,
-            )
-        )
-
-    async def update_metadata(conn):
-        await conn.execute(
-            text(
-                """
-                    INSERT INTO product_metadata (key, last_update)
-                    VALUES ('global', NOW())
-                    ON CONFLICT (key)
-                    DO UPDATE SET last_update = EXCLUDED.last_update
-                    """
-            )
-        )
-
-    try:
-        async with engine.begin() as conn:
-            await update_products(conn)
-
-            await insert_categories(conn, build_categories_df())
-
-            await update_metadata(conn)
-
-    except Exception as e:
-        logger.error("Failed to insert")
-        raise e
-
-
-async def process():
-    try:
-        await insert_df(clean_data(latest_data_path))
-    except Exception as e:
-        logger.error(f"Failed to process data")
-        raise e

@@ -1,43 +1,38 @@
-from app.core.logger import logger
+"""Download the latest ASX monthly report.
 
+Usage: python -m app.product.download
+"""
+
+from pathlib import Path
 
 import requests
 from bs4 import BeautifulSoup
 
-from pathlib import Path
+ASX_URL = "https://www.asx.com.au"
+REPORT_PAGE = f"{ASX_URL}/issuers/investment-products/asx-investment-products-monthly-report"
 
-
-asx_etf_url = "https://www.asx.com.au/issuers/investment-products/asx-investment-products-monthly-report"
-
-save_folder = (Path(__file__).parent / ".." / "data").resolve()
-save_folder.mkdir(parents=True, exist_ok=True)
-
-save_path = save_folder / "latest.xlsx"
+save_path = (Path(__file__).parent / ".." / "data" / "latest.xlsx").resolve()
 
 
 def download_asx_report():
-    try:
-        logger.info("Starting download..")
-        with requests.get(url=asx_etf_url, stream=True) as r:
-            r.raise_for_status()
+    page = requests.get(REPORT_PAGE, timeout=30)
+    page.raise_for_status()
 
-            soup = BeautifulSoup(r.text, "html.parser")
+    links = [
+        a["href"]
+        for a in BeautifulSoup(page.text, "html.parser").find_all("a", href=True)
+        if str(a["href"]).lower().endswith(".xlsx")
+    ]
+    if not links:
+        raise ValueError("No XLSX found")
 
-            links = []
-            for a in soup.find_all("a", href=True):
-                if str(a["href"]).lower().endswith(".xlsx"):
-                    links.append(a["href"])
+    # Newest report first. Links can be relative.
+    url = requests.compat.urljoin(ASX_URL, links[0])
+    report = requests.get(url, timeout=60)
+    report.raise_for_status()
+    save_path.write_bytes(report.content)
+    print(f"Downloaded {url}")
 
-            if not links:
-                raise Exception("No XLSX found")
 
-            url = "https://www.asx.com.au" + links[0]
-
-            file = requests.get(url)
-            with open(save_path, "wb") as f:
-                f.write(file.content)
-        logger.info(f"Successfully downloaded {url}")
-
-    except Exception as e:
-        logger.error(f"Download failed")
-        raise e
+if __name__ == "__main__":
+    download_asx_report()
