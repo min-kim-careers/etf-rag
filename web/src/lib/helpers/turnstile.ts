@@ -18,7 +18,7 @@ const loadScript = () =>
 		document.head.append(script)
 	})
 
-/** Shows the widget, which checks the visitor when the page loads and after each message. */
+/** Checks the visitor when the page loads and after each message. The widget only shows if they must click it. */
 export function createTurnstile(el: HTMLElement) {
 	let token: string | undefined
 	let failed = false
@@ -32,6 +32,7 @@ export function createTurnstile(el: HTMLElement) {
 		}
 		const id = turnstile.render(el, {
 			sitekey: APP_DATA.turnstileSiteKey,
+			appearance: 'interaction-only',
 			callback: (newToken: string) => {
 				failed = false
 				token = newToken
