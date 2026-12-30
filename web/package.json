@@ -13,6 +13,8 @@
 		"format": "prettier --write .",
 		"lint": "eslint .",
 		"deploy": "vite build && wrangler deploy",
+		"allow-ip": "wrangler secret put ALLOWED_IP",
+		"block-ip": "wrangler secret delete ALLOWED_IP",
 		"db:seed": "wrangler d1 execute etf-rag --remote --file d1/seed.sql"
 	},
 	"devDependencies": {

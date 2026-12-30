@@ -6,6 +6,8 @@ declare global {
 		AI: Ai
 		GEMINI_API_KEY: string
 		TURNSTILE_SECRET_KEY: string
+		// One address let in from outside Australia. Unset = nobody
+		ALLOWED_IP?: string
 		// Local development only: use Ollama instead of Workers AI
 		OLLAMA_URL?: string
 	}
@@ -13,6 +15,7 @@ declare global {
 	namespace App {
 		interface Platform {
 			env: Env
+			cf?: { country?: string }
 		}
 	}
 }

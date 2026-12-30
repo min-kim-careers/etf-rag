@@ -2,7 +2,7 @@
 
 Ask plain-English questions about ASX-listed ETFs and get answers grounded in real fund data, not LLM guesswork.
 
-**[Try the live demo](https://etf-rag.kibon-dev.workers.dev)**. No sign-up needed.
+**[Try the live demo](https://etf-rag.kibon-dev.workers.dev)** (Australia only). No sign-up needed.
 
 <table>
   <tr>
@@ -45,7 +45,7 @@ Browser ─▶ Cloudflare Worker (SvelteKit) ─▶ Agent loop (Gemini 3.5 Flash
 | SQL for structured filters, vectors for the rest | Vector search is poor at exact numeric limits like "MER < 0.2%" | The agent has to choose the right tool, which takes careful tool descriptions |
 | Vector search runs inside the Worker | With 426 funds, comparing them all is exact, and needs no vector database | It would need a vector index at a much larger scale |
 | Agent loop calls Gemini directly, with no framework | The free Workers plan allows 10 ms of CPU time per request | Retries and tracing would have to be added by hand |
-| Page is prerendered | It loads as a static file, without running the Worker | Live values, such as messages left, load after the page |
+| Australian visitors only | It keeps bots and overseas traffic off the free limits | The page can't be a static file, as those load before the country check |
 
 ## Stack
 
