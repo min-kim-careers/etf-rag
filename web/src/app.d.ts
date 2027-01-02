@@ -6,6 +6,8 @@ declare global {
 		AI: Ai
 		GEMINI_API_KEY: string
 		TURNSTILE_SECRET_KEY: string
+		// Optional: opens the site from outside Australia, see hooks.server.ts
+		DEMO_PASS?: string
 		// Local development only: use Ollama instead of Workers AI
 		OLLAMA_URL?: string
 	}
